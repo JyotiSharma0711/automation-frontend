@@ -322,10 +322,27 @@ const FlowsHierarchyAccordion: FC<FlowsHierarchyAccordionProps> = ({
     const [openOptionalGroupId, setOpenOptionalGroupId] = useState<string | null>(null);
 
     const flowsById = useMemo(() => new Map(flows.map((f) => [f.flowId, f])), [flows]);
+    // Fallback only — consulted when `selectedFlow` isn't a group's own primary/secondary/
+    // prerequisite below. If the same flow is injected inline into more than one group,
+    // only the last one wins here; a flow that's both a group's own primary *and* inlined
+    // elsewhere always keeps its own group (see the ownership loop below), since this map
+    // is only consulted as a fallback, never first.
+    const inlineOwnerByFlowId = useMemo(() => {
+        const map = new Map<string, string>();
+        for (const group of groups) {
+            for (const cfg of getInlineFlowConfigs(group.primary)) {
+                if (flowsById.has(cfg.flow)) {
+                    map.set(cfg.flow, group.primary.flowId);
+                }
+            }
+        }
+        return map;
+    }, [groups, flowsById]);
 
     // Keep the group (and secondary) owning the externally-selected flow expanded.
     useEffect(() => {
         if (!selectedFlow) return;
+
         for (const group of groups) {
             if (group.primary.flowId === selectedFlow) {
                 setOpenGroupId(group.primary.flowId);
@@ -344,7 +361,14 @@ const FlowsHierarchyAccordion: FC<FlowsHierarchyAccordionProps> = ({
                 return;
             }
         }
-    }, [groups, selectedFlow]);
+
+        // Not a group's own primary/secondary/prerequisite — it may be a flow injected
+        // inline (Optional Step/Alternative Path) into some group's card instead.
+        const inlineOwnerId = inlineOwnerByFlowId.get(selectedFlow);
+        if (inlineOwnerId) {
+            setOpenGroupId(inlineOwnerId);
+        }
+    }, [groups, selectedFlow, inlineOwnerByFlowId]);
 
     if (groups.length === 0) return null;
 
@@ -793,7 +817,7 @@ const FlowsHierarchyAccordion: FC<FlowsHierarchyAccordionProps> = ({
                                                 : "Flow"}
                                         </span>
                                         <span className="min-w-0 text-body-2 font-semibold text-gray-900 dark:text-n-10 wrap-anywhere whitespace-normal leading-5">
-                                            {journeyGroup.primary.usecase ?? flowTitle(flowId)}
+                                            {flowTitle(flowId)}
                                         </span>
                                         {flowDescription && (
                                             <AccordionFlowDescription text={flowDescription} />

@@ -6,6 +6,7 @@ import { resolveDefaultSection } from "./utils";
 
 interface UseFlowDetailSectionParams {
     selectedFlowAction: string;
+    availableSections: FlowInformationSection[];
     /** Called when the section resets to a default (e.g. on action change) so the caller can reset its own example index. */
     onSectionReset: () => void;
 }
@@ -18,6 +19,7 @@ interface UseFlowDetailSectionParams {
  */
 export function useFlowDetailSection({
     selectedFlowAction,
+    availableSections,
     onSectionReset,
 }: UseFlowDetailSectionParams) {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -31,24 +33,30 @@ export function useFlowDetailSection({
 
     const urlTab = searchParams.get("tab") as FlowInformationSection | null;
 
+    const isSectionAvailable = useCallback(
+        (section: FlowInformationSection | null): section is FlowInformationSection =>
+            !!section && availableSections.includes(section),
+        [availableSections]
+    );
+
     useEffect(() => {
-        const validSections: FlowInformationSection[] = [
-            "sequence",
-            "preview",
-            "x-validations",
-            "request",
-            "response",
-        ];
+        // `selectedFlowAction` (and therefore `availableSections`) is still resolving on the
+        // very first render after a route/deep-link navigation — the flow/action selection sync
+        // hook sets it a tick after mount. Bailing out here (without consuming
+        // `isFirstActionEffect` or touching the URL) avoids judging a deep-linked `?tab=` against
+        // an availableSections that doesn't reflect the real step yet, which would otherwise
+        // silently overwrite the deep link with the default tab before the real data arrives.
+        if (!selectedFlowAction) return;
 
         if (isFirstActionEffect.current) {
             isFirstActionEffect.current = false;
-            if (urlTab && validSections.includes(urlTab)) {
+            if (isSectionAvailable(urlTab)) {
                 setActiveSection(urlTab);
                 return;
             }
         }
 
-        if (urlTab && validSections.includes(urlTab)) {
+        if (isSectionAvailable(urlTab)) {
             if (activeSection !== urlTab) {
                 setActiveSection(urlTab);
                 if (urlTab === "preview") {
@@ -81,6 +89,7 @@ export function useFlowDetailSection({
         }
     }, [
         selectedFlowAction,
+        isSectionAvailable,
         scheduleShowDetails,
         hidePreviewDetails,
         urlTab,

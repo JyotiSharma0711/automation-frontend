@@ -38,7 +38,10 @@ function isAdditionalResourcesSlug(slug: string): boolean {
 /** Resolve the "Additional Resources" docs from API spec data for the given use case
  * (e.g. `apiUsecase ?? slug`) — see `ADDITIONAL_RESOURCES_MARKER` for the naming
  * convention that scopes and orders these. Returned keys have the
- * `<usecase-slug>-resources-<n>-` prefix stripped for display. */
+ * `<usecase-slug>-resources-<n>-` prefix stripped for display. Excludes the
+ * x-input-form-response doc (see `X_INPUT_FORM_RESPONSE_RE`) — that one has its
+ * own dedicated "XInput Form" tab (`resolveXInputFormDoc`) and would otherwise
+ * show up twice. */
 export function resolveAdditionalResourcesDocs(
     apiDocs: Record<string, string> | undefined,
     useCaseId: string | undefined
@@ -48,7 +51,9 @@ export function resolveAdditionalResourcesDocs(
     const prefix = `${labelToSlug(useCaseId)}${ADDITIONAL_RESOURCES_MARKER}`;
 
     const matches = Object.entries(apiDocs)
-        .filter(([slug]) => slug.toLowerCase().startsWith(prefix))
+        .filter(
+            ([slug]) => slug.toLowerCase().startsWith(prefix) && !isXInputFormResponseSlug(slug)
+        )
         .sort(([a], [b]) => a.localeCompare(b));
     if (matches.length === 0) return undefined;
 
@@ -60,8 +65,10 @@ export function resolveAdditionalResourcesDocs(
     );
 }
 
-/** The Changelog tab's markdown comes from the backend as a single shared doc
- * per domain/version — the canonical filename going forward is
+const PER_USE_CASE_CHANGELOG_MARKER = "-changelogs";
+
+/** The shared Changelog fallback doc used when a use case has no dedicated
+ * `<usecase-slug>-changelogs` doc — the canonical filename going forward is
  * `changelogs.md`. Matched by normalizing (lowercased, `-`/`_` → space) so
  * minor naming variance still resolves; "changelog"/"release notes" are kept
  * as fallbacks for specs authored before this filename was settled on.
@@ -71,30 +78,80 @@ const CHANGELOG_SLUGS = new Set(["changelogs", "changelog", "release notes"]);
 
 /** Legacy per-use-case convention (`<usecase-slug>-changelog`, e.g.
  * `business-loan-changelog`) some older specs still ship. No longer used to
- * resolve Changelog tab *content* (the canonical `changelogs.md` doc is the
- * only source now), but still excluded from the normal docs tabs so a
- * leftover file doesn't show up as its own Use Case Brief tab. */
+ * resolve Changelog tab *content* (superseded by `PER_USE_CASE_CHANGELOG_MARKER`),
+ * but still excluded from the normal docs tabs so a leftover file doesn't
+ * show up as its own Use Case Brief tab. */
 const LEGACY_PER_USE_CASE_SUFFIX = "-changelog";
 
-function isCanonicalChangelogSlug(slug: string): boolean {
-    return CHANGELOG_SLUGS.has(slug.toLowerCase().replace(/[-_]/g, " ").trim());
+/** Normalizes a slug for loose matching — lowercased, `-`/`_` collapsed to a
+ * single space — so naming variance (`business_loan`, `Business Loan`,
+ * `business-loan`) all compare equal. */
+function normalizeSlugForMatch(slug: string): string {
+    return slug.toLowerCase().replace(/[-_]/g, " ").trim();
 }
 
-/** True for the canonical changelog doc or a legacy per-use-case one — used by
- * `DocsViewer` to keep both out of the normal docs tabs list (same as
- * `isAdditionalResourcesSlug`). */
+function isCanonicalChangelogSlug(slug: string): boolean {
+    return CHANGELOG_SLUGS.has(normalizeSlugForMatch(slug));
+}
+
+function isPerUseCaseChangelogSlug(slug: string): boolean {
+    return slug.toLowerCase().endsWith(PER_USE_CASE_CHANGELOG_MARKER);
+}
+
+/** True for the canonical changelog doc, a per-use-case one, or a legacy
+ * per-use-case one — used by `DocsViewer` to keep all of these out of the
+ * normal docs tabs list (same as `isAdditionalResourcesSlug`). */
 function isChangelogSlug(slug: string): boolean {
     return (
-        isCanonicalChangelogSlug(slug) || slug.toLowerCase().endsWith(LEGACY_PER_USE_CASE_SUFFIX)
+        isCanonicalChangelogSlug(slug) ||
+        isPerUseCaseChangelogSlug(slug) ||
+        slug.toLowerCase().endsWith(LEGACY_PER_USE_CASE_SUFFIX)
     );
 }
 
-/** Resolve the Changelog tab's markdown doc from API spec data, if present. */
+/** Resolve the Changelog tab's markdown doc from API spec data, if present.
+ * Prefers a `<usecase-slug>-changelogs` doc scoped to `useCaseId`; falls back
+ * to the shared canonical doc (`changelogs.md`/legacy aliases) when no
+ * dedicated per-use-case doc exists. */
 export function resolveChangelogDoc(
-    apiDocs: Record<string, string> | undefined
+    apiDocs: Record<string, string> | undefined,
+    useCaseId?: string
 ): string | undefined {
     if (!apiDocs) return undefined;
+
+    if (useCaseId) {
+        const perUseCaseSlug = `${labelToSlug(useCaseId)}${PER_USE_CASE_CHANGELOG_MARKER}`;
+        const normalizedPerUseCaseSlug = normalizeSlugForMatch(perUseCaseSlug);
+        const perUseCaseEntry = Object.entries(apiDocs).find(
+            ([slug]) => normalizeSlugForMatch(slug) === normalizedPerUseCaseSlug
+        );
+        if (perUseCaseEntry) return prepareDocContent(perUseCaseEntry[1]);
+    }
+
     const entry = Object.entries(apiDocs).find(([slug]) => isCanonicalChangelogSlug(slug));
+    return entry ? prepareDocContent(entry[1]) : undefined;
+}
+
+const X_INPUT_FORM_RESPONSE_RE = /x[-_]?input[-_]form[-_]response/i;
+
+function isXInputFormResponseSlug(slug: string): boolean {
+    return X_INPUT_FORM_RESPONSE_RE.test(slug);
+}
+
+/** Resolve the use case's x-input-form-response doc, if present. Matched directly
+ * against the same `<usecase-slug>-resources-<n>-` convention as
+ * `resolveAdditionalResourcesDocs` (not derived from its output), since that
+ * function now excludes this doc to avoid showing it in both tabs. */
+export function resolveXInputFormDoc(
+    apiDocs: Record<string, string> | undefined,
+    useCaseId: string | undefined
+): string | undefined {
+    if (!apiDocs || !useCaseId) return undefined;
+
+    const prefix = `${labelToSlug(useCaseId)}${ADDITIONAL_RESOURCES_MARKER}`;
+    const entry = Object.entries(apiDocs).find(
+        ([slug]) => slug.toLowerCase().startsWith(prefix) && isXInputFormResponseSlug(slug)
+    );
     return entry ? prepareDocContent(entry[1]) : undefined;
 }
 
