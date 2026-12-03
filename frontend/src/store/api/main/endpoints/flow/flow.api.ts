@@ -9,6 +9,7 @@ import type {
     RouteResponse,
     GeocodeResult,
     TrackContextResponse,
+    IConfigSession,
 } from "./types";
 
 export const flowApi = mainApi.injectEndpoints({
@@ -239,6 +240,40 @@ export const flowApi = mainApi.injectEndpoints({
                 { type: "Report", id: "LIST" },
             ],
         }),
+        // Every session matching a config's 6 identity fields, newest first. One
+        // call backs both the "View reports" list and the Launch resume list —
+        // each keeps only the rows it needs.
+        getSessionsForConfig: builder.query<
+            { sessions: IConfigSession[] },
+            {
+                subscriberUrl: string;
+                domain: string;
+                version: string;
+                usecaseId: string;
+                npType: string;
+                orgId: string;
+            }
+        >({
+            query: (params) => ({
+                url: API_ROUTES.FLOW.SESSIONS_FOR_CONFIG,
+                method: "GET",
+                params,
+            }),
+            providesTags: (result) =>
+                result?.sessions.map((s) => ({ type: "Report" as const, id: s.sessionId })) ?? [],
+        }),
+        // Has every MANDATORY flow in this session finished running (not
+        // necessarily passed)? Used to decide *when* to auto-generate a report.
+        getMandatoryProgress: builder.query<
+            { allMandatoryDone: boolean },
+            { sessionId: string; domain: string; version: string; usecaseId: string }
+        >({
+            query: (params) => ({
+                url: API_ROUTES.FLOW.MANDATORY_PROGRESS,
+                method: "GET",
+                params,
+            }),
+        }),
     }),
 });
 
@@ -258,4 +293,6 @@ export const {
     useUpdateCustomFlowMutation,
     useGetActionsMutation,
     useGenerateReportMutation,
+    useLazyGetSessionsForConfigQuery,
+    useLazyGetMandatoryProgressQuery,
 } = flowApi;
