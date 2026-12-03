@@ -17,46 +17,37 @@ export const DomainVersionUsecaseFields = <
     onDomainChange,
     onVersionChange,
     domainOptions,
-    tooltips,
-    floatingLabel = false,
-    lockSingleOption = false,
 }: IDomainVersionUsecaseFieldsProps<T>) => (
     <>
         {domainOptions && (
             <ComboBox
                 control={control}
                 name={"domain" as FieldPath<T>}
-                label={floatingLabel ? "Domain" : "Select Domain"}
-                floatingLabel={floatingLabel}
+                label="Select Domain"
                 options={domainOptions}
                 placeholder="Select domain"
                 required
-                tooltip={tooltips?.domain}
                 onValueChange={onDomainChange}
             />
         )}
         <ComboBox
             control={control}
             name={"version" as FieldPath<T>}
-            label={floatingLabel ? "Version" : "Select Version"}
-            floatingLabel={floatingLabel}
+            label="Select Version"
             options={versionOptions}
             placeholder="Select version"
             required
-            tooltip={tooltips?.version}
-            disabled={!watchedDomain || (lockSingleOption && versionOptions.length === 1)}
+            disabled={!watchedDomain}
             onValueChange={onVersionChange}
         />
         <ComboBox
             control={control}
             name={"usecaseId" as FieldPath<T>}
-            label={floatingLabel ? "Use case" : "Select Usecase"}
-            floatingLabel={floatingLabel}
+            label="Select Usecase"
             options={usecaseOptions}
             placeholder="Select usecase"
             required
-            tooltip={tooltips?.usecase}
-            disabled={!watchedVersion || (lockSingleOption && usecaseOptions.length === 1)}
+            disabled={!watchedVersion}
             onValueChange={(value) => trackSchemaValidationForm("Added usecase", value)}
         />
     </>

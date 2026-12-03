@@ -5,10 +5,9 @@ import { TextField } from "@components/Shadcn/TextField";
 import { DomainVersionUsecaseFields } from "@pages/scenario/DomainVersionUsecaseFields";
 import { trackSchemaValidationForm } from "@pages/scenario/helpers";
 import { SessionFormActions } from "@pages/scenario/SessionFormActions";
-import { CurrentOrganisation } from "@pages/scenario/OrganisationField";
+import { OrganisationField } from "@pages/scenario/OrganisationField";
 import { IManualSessionFormProps } from "@pages/scenario/types";
-import { sortedDomainOptions } from "@pages/scenario/constants";
-import { FIELD_TOOLTIPS } from "@pages/scenario/fieldTooltips";
+import { getScenarioDomainLabel } from "@pages/scenario/constants";
 
 export const ManualSessionForm = ({
     domains,
@@ -17,10 +16,6 @@ export const ManualSessionForm = ({
     control,
     handleSubmit,
     watch,
-    canSaveConfig,
-    isSavingConfig,
-    onSaveConfig,
-    onConfigNameChange,
     versionOptions,
     usecaseOptions,
     // configOptions,
@@ -29,7 +24,6 @@ export const ManualSessionForm = ({
     onDomainChange,
     onVersionChange,
     // onConfigChange,
-    onCancel,
 }: IManualSessionFormProps) => {
     const watchedDomain = watch("domain");
     const watchedVersion = watch("version");
@@ -47,12 +41,7 @@ export const ManualSessionForm = ({
                 </Button>
             )}
 
-            {/* The organisation the user is working for (picked after login / top bar). */}
-            <CurrentOrganisation control={control} name="orgId" />
-
-            {/* Two fields per row; an odd last field spans the whole row. Labels sit
-                inside the boxes (floating), with the help "i" inside on the right. */}
-            <FieldGroup className="grid gap-x-4 gap-y-4 sm:grid-cols-2 sm:[&>*:last-child:nth-child(odd)]:col-span-2">
+            <FieldGroup>
                 {/* {isLoggedIn ? (
                     <>
                         <ComboBox
@@ -75,26 +64,13 @@ export const ManualSessionForm = ({
                     </>
                 ) : ( */}
                 <>
-                    {canSaveConfig ? (
-                        <TextField
-                            control={control}
-                            name="configName"
-                            label="Config name"
-                            required
-                            placeholder="e.g. my-test-config"
-                            tooltip={FIELD_TOOLTIPS.configName}
-                            floatingLabel
-                            onValueChange={onConfigNameChange}
-                        />
-                    ) : null}
+                    <OrganisationField control={control} name="orgId" />
                     <TextField
                         control={control}
                         name="subscriberUrl"
-                        label="Subscriber URL"
+                        label="Enter Subscriber Url"
                         required
                         placeholder="https://example.com"
-                        tooltip={FIELD_TOOLTIPS.subscriberUrl}
-                        floatingLabel
                         rules={{
                             pattern: {
                                 value: /^https?:\/\/.*/i,
@@ -111,49 +87,41 @@ export const ManualSessionForm = ({
                         usecaseOptions={usecaseOptions}
                         watchedDomain={watchedDomain}
                         watchedVersion={watchedVersion}
-                        domainOptions={sortedDomainOptions(domains)}
+                        domainOptions={domains.map((d) => ({
+                            value: d.key,
+                            label: getScenarioDomainLabel(d.key),
+                        }))}
                         onDomainChange={onDomainChange}
                         onVersionChange={onVersionChange}
-                        tooltips={FIELD_TOOLTIPS}
-                        floatingLabel
-                        lockSingleOption
                     />
                     <ComboBox
                         control={control}
                         name="npType"
-                        label="Your role"
-                        floatingLabel
+                        label="Select Your Role"
                         options={[
                             { label: "Buyer App (BAP)", value: "BAP" },
                             { label: "Seller App (BPP)", value: "BPP" },
                         ]}
                         placeholder="Select your role"
                         required
-                        tooltip={FIELD_TOOLTIPS.role}
                         onValueChange={(value) => trackSchemaValidationForm("Added np type", value)}
                     />
-                    {/* No Environment field: sessions use the default, PRE-PRODUCTION (its only option). */}
+                    <ComboBox
+                        control={control}
+                        name="env"
+                        label="Select Environment"
+                        options={["PRE-PRODUCTION"]}
+                        placeholder="Select environment"
+                        required
+                        onValueChange={(value) =>
+                            trackSchemaValidationForm("Added environment", value)
+                        }
+                    />
                 </>
                 {/* )} */}
             </FieldGroup>
 
-            <SessionFormActions
-                isSubmitting={isSubmitting}
-                onCancel={onCancel}
-                extraActions={
-                    canSaveConfig ? (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="lg"
-                            disabled={isSavingConfig || isSubmitting}
-                            onClick={onSaveConfig}
-                        >
-                            {isSavingConfig ? "Saving..." : "Save config"}
-                        </Button>
-                    ) : null
-                }
-            />
+            <SessionFormActions isSubmitting={isSubmitting} />
         </form>
     );
 };

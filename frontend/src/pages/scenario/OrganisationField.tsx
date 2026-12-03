@@ -3,7 +3,6 @@ import { useController, type Control, type FieldValues, type Path } from "react-
 import { ComboBox } from "@components/Shadcn/ComboBox";
 import type { IComboBoxOption } from "@components/Shadcn/ComboBox/combo-box-options";
 import { useAuth } from "@hooks/useAuth";
-import { organisationLabel, useActiveOrganisation } from "@hooks/useActiveOrganisation";
 
 export const ORGANISATION_LABEL = "Select Organisation";
 
@@ -25,11 +24,6 @@ export const useOrganisationOptions = (): IComboBoxOption[] => {
 interface IOrganisationFieldProps<T extends FieldValues> {
     control: Control<T>;
     name: Path<T>;
-    /** Optional help text shown from an "i" next to the label. */
-    tooltip?: string;
-    /** Match a floating-label grid of sibling fields (e.g. ConfigDetailPanel's);
-     * leave unset in a label-above form (e.g. NewConfigForm's). */
-    floatingLabel?: boolean;
 }
 
 /**
@@ -40,8 +34,6 @@ interface IOrganisationFieldProps<T extends FieldValues> {
 export const OrganisationField = <T extends FieldValues>({
     control,
     name,
-    tooltip,
-    floatingLabel,
 }: IOrganisationFieldProps<T>) => {
     const options = useOrganisationOptions();
     const {
@@ -67,54 +59,6 @@ export const OrganisationField = <T extends FieldValues>({
             options={options}
             placeholder="Select your organisation"
             required
-            tooltip={tooltip}
-            floatingLabel={floatingLabel}
         />
     );
-};
-
-/**
- * The organisation a new session is for, shown as text (not a field): the one the
- * user is working for, picked after login or switched from the top bar. Sets the
- * form's value to it. Shows nothing when logged out or without organisations.
- */
-export const CurrentOrganisation = <T extends FieldValues>({
-    control,
-    name,
-}: {
-    control: Control<T>;
-    name: Path<T>;
-}) => {
-    const { activeOrganisation } = useActiveOrganisation();
-    const orgId = activeOrganisation?.organisationId ?? "";
-    const {
-        field: { value, onChange },
-    } = useController({ control, name });
-
-    useEffect(() => {
-        if (orgId && value !== orgId) {
-            onChange(orgId);
-        }
-    }, [orgId, value, onChange]);
-
-    if (!activeOrganisation) {
-        return null;
-    }
-    return (
-        <p className="text-body-2 text-text-secondary" data-testid="current-organisation">
-            Organisation:{" "}
-            <span className="font-semibold text-text-primary">
-                {organisationLabel(activeOrganisation)}
-            </span>
-        </p>
-    );
-};
-
-/** An organisation's name only (no ID), for showing. Falls back to the ID. */
-export const useOrganisationName = () => {
-    const { user } = useAuth();
-    return (orgId?: string) =>
-        (user?.organisations ?? []).find((o) => o.organisationId === orgId)?.organisationName ||
-        orgId ||
-        "";
 };

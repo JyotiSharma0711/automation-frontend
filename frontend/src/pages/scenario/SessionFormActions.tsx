@@ -1,26 +1,8 @@
-import { cva } from "class-variance-authority";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@components/Shadcn/Button";
-import { cn } from "@/lib/utils";
+import { ROUTES } from "@constants/routes";
+import { useAuth } from "@hooks/useAuth";
 import { ISessionFormActionsProps } from "@pages/scenario/types";
-
-/**
- * Layout for the form's action row. `spacing` controls the top padding:
- * "default" clears space above the buttons, "none" sits flush with the field above.
- */
-const sessionFormActionsVariants = cva(
-    "flex flex-wrap items-center justify-end gap-3",
-    {
-        variants: {
-            spacing: {
-                default: "pt-2",
-                none: "",
-            },
-        },
-        defaultVariants: {
-            spacing: "default",
-        },
-    }
-);
 
 export const SessionFormActions = ({
     isSubmitting,
@@ -28,26 +10,30 @@ export const SessionFormActions = ({
     submitDisabled = false,
     onSubmit,
     extraActions,
-    onCancel,
-    spacing,
-    className,
+    className = "flex items-center gap-3 pt-2",
 }: ISessionFormActionsProps) => {
+    const navigate = useNavigate();
+    const { user } = useAuth();
+
     return (
-        <div className={cn(sessionFormActionsVariants({ spacing }), className)}>
-            {extraActions}
-            {onCancel && (
-                <Button type="button" variant="outline" size="lg" onClick={onCancel}>
-                    Cancel
-                </Button>
-            )}
+        <div className={className}>
             <Button
                 type={submitType}
-                size="lg"
                 disabled={submitDisabled || isSubmitting}
                 onClick={submitType === "button" ? onSubmit : undefined}
             >
                 {isSubmitting ? "Creating..." : "Submit"}
             </Button>
+            {user && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => navigate(ROUTES.PROFILE_HISTORY)}
+                >
+                    Past Report
+                </Button>
+            )}
+            {extraActions}
         </div>
     );
 };

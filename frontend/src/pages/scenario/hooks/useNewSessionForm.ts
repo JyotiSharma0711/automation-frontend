@@ -8,24 +8,13 @@ import {
     INewSessionFormValues,
 } from "@pages/scenario/types";
 import { trackSchemaValidationForm } from "@pages/scenario/helpers";
-import { validateConfigName } from "@pages/scenario/savedConfig";
 import { useOrganisationOptions } from "@pages/scenario/OrganisationField";
-import { useAppDispatch, useAppSelector } from "@store/hooks";
-import {
-    setNewSessionDraft,
-    clearNewSessionDraft,
-    type ScenarioFormDraft,
-} from "@store/slices/scenarioDraftSlice";
 
 export function useNewSessionForm({
     domains,
     savedPreferences = {},
     initialSavedConfigKey = "",
-    canSaveConfig = false,
-    existingConfigNames = [],
-    onSaveConfig,
     onSubmit,
-    onCancel,
 }: INewSessionFormProps) {
     const { user } = useAuth();
 
@@ -43,31 +32,14 @@ export function useNewSessionForm({
     const orgOptions = useOrganisationOptions();
     const [chosenOrgId, setChosenOrgId] = useState("");
 
-    const dispatch = useAppDispatch();
-    const persistedNewSession = useAppSelector((s) => s.scenarioDraft.newSession);
-
     const {
         control,
         register,
         handleSubmit,
         watch,
         setValue,
-        reset,
-        setError,
-        clearErrors,
         formState: { errors },
-    } = useForm<INewSessionFormValues>({
-        defaultValues: { ...DEFAULT_VALUES, ...(persistedNewSession ?? {}) },
-        mode: "onBlur",
-    });
-
-    // Save every change so a refresh keeps what was typed (persisted, no backend).
-    useEffect(() => {
-        const sub = watch((values) =>
-            dispatch(setNewSessionDraft(values as unknown as ScenarioFormDraft))
-        );
-        return () => sub.unsubscribe();
-    }, [watch, dispatch]);
+    } = useForm<INewSessionFormValues>({ defaultValues: DEFAULT_VALUES, mode: "onBlur" });
 
     const watchedDomain = watch("domain");
     const watchedVersion = watch("version");
@@ -85,21 +57,6 @@ export function useNewSessionForm({
         const version = versions.find((v) => v.key === watchedVersion);
         return version?.usecase ?? [];
     }, [domains, watchedDomain, watchedVersion]);
-
-    const watchedUsecase = watch("usecaseId");
-
-    // Consistency with the config panel: a field with exactly one option is
-    // auto-filled (and locked in the UI via lockSingleOption on the fields).
-    useEffect(() => {
-        if (versionOptions.length === 1 && !watchedVersion) {
-            setValue("version", versionOptions[0], { shouldValidate: true });
-        }
-    }, [versionOptions, watchedVersion, setValue]);
-    useEffect(() => {
-        if (usecaseOptions.length === 1 && !watchedUsecase) {
-            setValue("usecaseId", usecaseOptions[0], { shouldValidate: true });
-        }
-    }, [usecaseOptions, watchedUsecase, setValue]);
 
     // const configOptions = useMemo(
     //     () =>
@@ -143,33 +100,6 @@ export function useNewSessionForm({
         setValue("version", "");
         setValue("usecaseId", "");
     };
-
-    const [isSavingConfig, setIsSavingConfig] = useState(false);
-
-    // Runs the same required-field checks as Submit, then needs a valid, unused name.
-    const handleSaveConfig = handleSubmit(async (values) => {
-        const nameError = validateConfigName(values.configName ?? "", existingConfigNames);
-        if (nameError) {
-            setError("configName", { type: "validate", message: nameError });
-            return;
-        }
-        if (!onSaveConfig) return;
-        setIsSavingConfig(true);
-        try {
-            const saved = await onSaveConfig(values.configName!.trim(), {
-                subscriberUrl: values.subscriberUrl,
-                domain: values.domain,
-                version: values.version,
-                usecaseId: values.usecaseId,
-                npType: values.npType,
-                env: values.env,
-                orgId: values.orgId,
-            });
-            if (saved) setValue("configName", "");
-        } finally {
-            setIsSavingConfig(false);
-        }
-    });
 
     const handleFormSubmit = async (data: INewSessionFormValues) => {
         if (isLoggedIn && data.config) {
@@ -251,10 +181,6 @@ export function useNewSessionForm({
             errors,
             handleSubmit,
             watch,
-            canSaveConfig,
-            isSavingConfig,
-            onSaveConfig: handleSaveConfig,
-            onConfigNameChange: () => clearErrors("configName"),
             versionOptions,
             usecaseOptions,
             // configOptions,
@@ -263,11 +189,6 @@ export function useNewSessionForm({
             onDomainChange: handleDomainChange,
             onVersionChange: handleVersionChange,
             onConfigChange: handleConfigChange,
-            onCancel: () => {
-                reset(DEFAULT_VALUES);
-                dispatch(clearNewSessionDraft());
-                onCancel?.();
-            },
         },
     };
 }
