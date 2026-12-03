@@ -36,26 +36,3 @@ export interface TrackContextResponse {
     domain: string;
     version: string;
 }
-
-/**
- * One session matching a Scenario Testing config's identity, as returned by
- * `GET /flow/sessions-for-config`. Only the fields the UI actually reads:
- * `sessionId` to resume or open its report, `createdAt` to sort and number by,
- * `lastActivityAt` to show when the session was last updated,
- * `reportExists` to pick the "View reports" list, `status` to filter the
- * Launch list down to resumable ("active") sessions, `npType` + `npId`
- * to reopen a session as the side it was created for (a `https://testing`
- * config's sessions are stored under real buyer/seller endpoints, not that URL),
- * and `mandatory` for the session's Mandatory value as its report stored it
- * (the same one Past reports shows) — null until its report is generated.
- */
-export interface IConfigSession {
-    sessionId: string;
-    createdAt: string;
-    lastActivityAt: string;
-    reportExists: boolean;
-    status: "active" | "expired";
-    npType: "BAP" | "BPP";
-    npId: string;
-    mandatory: { total: number; completed: number } | null;
-}

@@ -2,8 +2,6 @@ import { Router } from "express";
 import {
 	fetchConfig,
 	generateReport,
-	getMandatoryProgress,
-	getSessionsForConfig,
 	handleTriggerRequest,
 	validatePayload,
 	getPredefinedFlows,
@@ -23,16 +21,6 @@ const router = Router();
 
 router.get("/", fetchConfig);
 router.post("/report", otelTracing("", "query.sessionId"), generateReport);
-router.get(
-	"/sessions-for-config",
-	otelTracing("query.subscriberUrl", "query.domain"),
-	getSessionsForConfig
-);
-router.get(
-	"/mandatory-progress",
-	otelTracing("query.sessionId", "query.domain"),
-	getMandatoryProgress
-);
 router.post(
 	"/trigger/:action",
 	otelTracing(
