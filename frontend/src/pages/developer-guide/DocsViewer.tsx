@@ -22,8 +22,8 @@ import { useInlineCommentHeading } from "./shared/hooks/useInlineCommentHeading"
 import {
     isAdditionalResourcesSlug,
     isChangelogSlug,
-    isSequenceDiagramDocSlug,
-} from "./content/resolveUseCaseDocs";
+} from "@pages/developer-guide/content/resolveUseCaseDocs";
+import { isSequenceDiagramDocSlug } from "@pages/developer-guide/FlowInformation/utils";
 
 interface DocsViewerProps {
     docs: Record<string, string>;
